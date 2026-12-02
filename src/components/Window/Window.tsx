@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import CloseIcon from "../../assets/icons/close.svg?react";
+import ReduceIcon from "../../assets/icons/reduce.svg?react";
 import './Window.css';
 
 interface WindowProps {
@@ -75,12 +77,11 @@ const Window: React.FC<WindowProps> = ({
             <div 
                 className="window-header" 
                 onMouseDown={handleMouseDown}
-                style={{ cursor: isDragging ? 'grabbing' : 'grab', userSelect: 'none' }}
             >
                 <span className="window-title">{title}</span>
                 <div className="window-controls">
-                    <button onClick={onMinimize}></button>
-                    <button onClick={onClose}></button>
+                    <button onClick={onMinimize}><ReduceIcon /></button>
+                    <button onClick={onClose}><CloseIcon /></button>
                 </div>
             </div>
             <div className="window-content">

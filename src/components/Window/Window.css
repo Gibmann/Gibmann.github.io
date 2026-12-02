@@ -10,6 +10,7 @@
 
 .window-header {
     display: flex;
+    justify-content: space-between;
     align-items: center;
     outline: var(--border-grid) solid var(--color-2);
     padding: 16px 14px;
@@ -20,6 +21,11 @@
 .window-title {
     font-size: 0.9rem;
     font-weight: 600;
+}
+
+.window-controls {
+    display: flex;
+    gap: 1rem;
 }
 
 .window-header button {
