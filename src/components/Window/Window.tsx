@@ -78,10 +78,16 @@ const Window: React.FC<WindowProps> = ({
                 className="window-header" 
                 onMouseDown={handleMouseDown}
             >
-                <span className="window-title">{title}</span>
+                <div className="window-title">
+                    <span>\{title}</span>
+                </div>
                 <div className="window-controls">
-                    <button onClick={onMinimize}><ReduceIcon /></button>
-                    <button onClick={onClose}><CloseIcon /></button>
+                    <div className="button-reduce">
+                        <button onClick={onMinimize}><ReduceIcon /></button>
+                    </div>
+                    <div className="button-close">
+                        <button onClick={onClose}><CloseIcon /></button>
+                    </div>
                 </div>
             </div>
             <div className="window-content">
