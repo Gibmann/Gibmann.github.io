@@ -1,12 +1,21 @@
 .dock {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    padding: 12px 0 14px;
-    border-top: .15rem solid var(--color-2);
+    width: fit-content;
+    
+    padding: var(--dock-padding);
+    border-radius: var(--radius-lg);
+    
+    background-color: var(--color-0);
+    border: 0.15rem solid var(--color-2);
     box-sizing: border-box;
-    z-index: 1;
+    z-index: 9999;
 }
 
 .dock-apps {
@@ -14,5 +23,27 @@
     align-items: center;
     justify-content: center;
     gap: 14px;
-    width: 100%;
+}
+
+.dock-item {
+    display: flex;
+    touch-action: none;
+    user-select: none;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform;
+}
+
+.dock-item.no-transition {
+    transition: none;
+}
+
+.dock-item.is-placeholder {
+    visibility: hidden;
+}
+
+.dock-drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 10000;
+    transform: scale(1.08);
 }

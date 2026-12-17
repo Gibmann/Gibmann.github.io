@@ -6,9 +6,12 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    padding: 1.3rem;
+    padding: 1rem;
+    
+    border-radius: var(--radius-md);
+    
     outline: var(--border-grid) solid var(--color-2);
-    cursor: pointer;
+    cursor: default;
 }
 
 .widget .widget-bg {
@@ -16,16 +19,11 @@
     inset: 0;
     border-radius: inherit; 
     
-    background-color: var(--color-2);
+    background-color: var(--color-0);
     z-index: 1;
 
-    opacity: 0;
+    opacity: 1;
     transition: opacity 0.14s ease;
-}
-
-.widget:hover .widget-bg,
-.widget.is-active .widget-bg {
-    opacity: .5;
 }
 
 .widget svg {
@@ -47,7 +45,7 @@
     fill: inherit !important;
 }
 
-.dock-apps .widget:hover svg,
+.dock:not(.is-dragging) .dock-apps .widget:hover svg,
 .widget.is-active svg {
     fill: var(--color-5);
 }
