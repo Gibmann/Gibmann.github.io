@@ -72,6 +72,14 @@ const Window: React.FC<WindowProps> = ({
         };
     };
 
+    const handleDoubleClick = (e: React.MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+
+        setIsDragging(false);
+        onFocus();
+        onMaximize();
+    };
+
     const handleResizeMouseDown = (
         e: React.MouseEvent,
         direction: ResizeDirection
@@ -152,6 +160,7 @@ const Window: React.FC<WindowProps> = ({
                 }
             }
 
+            // Nord (haut) : on décale Y et on bloque à 0 (haut de l'écran)
             if (resizeDir.includes('n')) {
                 const proposedHeight = start.windowHeight - deltaY;
                 const proposedY = start.windowY + deltaY;
@@ -195,6 +204,7 @@ const Window: React.FC<WindowProps> = ({
             <div 
                 className="window-header" 
                 onMouseDown={handleMouseDown}
+                onDoubleClick={handleDoubleClick}
             >
                 <div className="window-title">
                     <span>\{title}</span>
