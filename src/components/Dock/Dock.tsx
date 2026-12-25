@@ -29,6 +29,7 @@ interface DragState {
     id: string;
     startIndex: number;
     targetIndex: number;
+    slotSize: number;
     startX: number;
     startY: number;
     pointerX: number;
@@ -43,6 +44,7 @@ interface DragState {
 
 const DRAG_THRESHOLD = 6;
 const DOCK_HIT_MARGIN = 16;
+const DOCK_GAP = 14;
 
 const Dock = forwardRef<HTMLDivElement, DockProps>(
     ({ apps, openWindows, onAppClick, onReorder }, ref) => {
@@ -54,7 +56,7 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
         const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
         const dragRef = useRef<DragState | null>(null);
         const itemsRef = useRef<AppConfig[]>(items);
-        const slotMetricsRef = useRef<SlotMetrics[]>([]);
+        const baseSlotMetricsRef = useRef<SlotMetrics[]>([]);
 
         const setDockNode = useCallback(
             (node: HTMLDivElement | null) => {
@@ -80,30 +82,80 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
             dragRef.current = drag;
         }, [drag]);
 
-        const measureSlots = useCallback(() => {
+        const measureBaseSlots = useCallback((): SlotMetrics[] => {
             const metrics: SlotMetrics[] = [];
             for (let i = 0; i < itemsRef.current.length; i++) {
                 const el = itemRefs.current[i];
                 if (!el) continue;
+
                 const rect = el.getBoundingClientRect();
+                const currentDrag = dragRef.current;
+
+                let shiftX = 0;
+                if (currentDrag && currentDrag.isDragging && !currentDrag.isOutside) {
+                    const { startIndex, targetIndex, slotSize } = currentDrag;
+                    if (i === startIndex) {
+                        shiftX = (targetIndex - startIndex) * slotSize;
+                    } else if (
+                        startIndex < targetIndex &&
+                        i > startIndex &&
+                        i <= targetIndex
+                    ) {
+                        shiftX = -slotSize;
+                    } else if (
+                        startIndex > targetIndex &&
+                        i >= targetIndex &&
+                        i < startIndex
+                    ) {
+                        shiftX = slotSize;
+                    }
+                }
+
                 metrics.push({
-                    centerX: rect.left + rect.width / 2,
+                    centerX: rect.left + rect.width / 2 - shiftX,
                     width: rect.width,
                 });
             }
-            slotMetricsRef.current = metrics;
+            baseSlotMetricsRef.current = metrics;
+            return metrics;
         }, []);
+
+        const getSlotSizeFromMetrics = (
+            metrics: SlotMetrics[],
+            fallbackWidth: number
+        ): number => {
+            if (metrics.length > 1) {
+                let totalDiff = 0;
+                for (let i = 1; i < metrics.length; i++) {
+                    totalDiff += Math.abs(metrics[i].centerX - metrics[i - 1].centerX);
+                }
+                return totalDiff / (metrics.length - 1);
+            }
+            return fallbackWidth + DOCK_GAP;
+        };
 
         useEffect(() => {
             const handleResize = () => {
-                measureSlots();
+                const metrics = measureBaseSlots();
+                const current = dragRef.current;
+                if (current && metrics.length > 0) {
+                    const nextSlotSize = getSlotSizeFromMetrics(metrics, current.width);
+                    setDrag((prev) =>
+                        prev
+                            ? {
+                                  ...prev,
+                                  slotSize: nextSlotSize,
+                              }
+                            : null
+                    );
+                }
             };
 
             window.addEventListener("resize", handleResize);
             return () => {
                 window.removeEventListener("resize", handleResize);
             };
-        }, [measureSlots]);
+        }, [measureBaseSlots]);
 
         useEffect(() => {
             if (drag?.isDragging) {
@@ -117,9 +169,13 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
             };
         }, [drag?.isDragging]);
 
-        const computeTargetIndex = (pointerX: number, fallbackIndex: number) => {
-            const metrics = slotMetricsRef.current;
-            if (metrics.length === 0) return fallbackIndex;
+        const computeTargetIndex = (
+            pointerX: number,
+            startIndex: number,
+            currentTarget: number
+        ): number => {
+            const metrics = baseSlotMetricsRef.current;
+            if (metrics.length === 0) return startIndex;
 
             let bestIndex = 0;
             let minDist = Math.abs(pointerX - metrics[0].centerX);
@@ -129,6 +185,21 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
                 if (dist < minDist) {
                     minDist = dist;
                     bestIndex = i;
+                }
+            }
+
+            if (bestIndex !== currentTarget) {
+                const currentCenter = metrics[currentTarget]?.centerX;
+                const bestCenter = metrics[bestIndex]?.centerX;
+                if (currentCenter !== undefined && bestCenter !== undefined) {
+                    const midpoint = (currentCenter + bestCenter) / 2;
+                    const hysteresis = 6;
+                    if (bestIndex > currentTarget && pointerX < midpoint + hysteresis) {
+                        return currentTarget;
+                    }
+                    if (bestIndex < currentTarget && pointerX > midpoint - hysteresis) {
+                        return currentTarget;
+                    }
                 }
             }
 
@@ -142,13 +213,15 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
         ) => {
             if (e.button !== 0) return;
 
-            measureSlots();
-
+            const metrics = measureBaseSlots();
             const rect = e.currentTarget.getBoundingClientRect();
+            const slotSize = getSlotSizeFromMetrics(metrics, rect.width);
+
             const initialState: DragState = {
                 id: app.id,
                 startIndex: index,
                 targetIndex: index,
+                slotSize,
                 startX: e.clientX,
                 startY: e.clientY,
                 pointerX: e.clientX,
@@ -179,11 +252,16 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
                 );
                 const activeDragging = current.isDragging || dist > DRAG_THRESHOLD;
 
+                let slotSize = current.slotSize;
                 let targetIndex = current.startIndex;
                 let isOutside = false;
 
                 if (activeDragging) {
-                    measureSlots();
+                    if (!current.isDragging || baseSlotMetricsRef.current.length === 0) {
+                        const metrics = measureBaseSlots();
+                        slotSize = getSlotSizeFromMetrics(metrics, current.width);
+                    }
+
                     const dockRect = internalDockRef.current?.getBoundingClientRect();
 
                     if (dockRect) {
@@ -195,12 +273,19 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
                     }
 
                     if (!isOutside) {
-                        targetIndex = computeTargetIndex(e.clientX, current.startIndex);
+                        targetIndex = computeTargetIndex(
+                            e.clientX,
+                            current.startIndex,
+                            current.targetIndex
+                        );
+                    } else {
+                        targetIndex = current.targetIndex;
                     }
                 }
 
                 setDrag({
                     ...current,
+                    slotSize,
                     targetIndex,
                     pointerX: e.clientX,
                     pointerY: e.clientY,
@@ -232,7 +317,7 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
                         onReorder?.(nextItems);
 
                         requestAnimationFrame(() => {
-                            measureSlots();
+                            measureBaseSlots();
                             setDisableTransition(false);
                         });
                     }
@@ -249,32 +334,23 @@ const Dock = forwardRef<HTMLDivElement, DockProps>(
                 window.removeEventListener("pointerup", handlePointerUp);
                 window.removeEventListener("pointercancel", handlePointerUp);
             };
-        }, [isPointerActive, measureSlots, onAppClick, onReorder]);
+        }, [isPointerActive, measureBaseSlots, onAppClick, onReorder]);
 
         const getItemTransform = (index: number) => {
             if (!drag || !drag.isDragging || drag.isOutside) return "translateX(0px)";
 
-            const { startIndex, targetIndex } = drag;
-            const metrics = slotMetricsRef.current;
-            if (metrics.length === 0) return "translateX(0px)";
-
-            const defaultStep =
-                metrics.length > 1
-                    ? Math.abs(metrics[1].centerX - metrics[0].centerX)
-                    : metrics[0].width + 14;
+            const { startIndex, targetIndex, slotSize } = drag;
 
             if (index === startIndex) {
-                const deltaCenter =
-                    metrics[targetIndex].centerX - metrics[startIndex].centerX;
-                return `translateX(${deltaCenter}px)`;
+                return `translateX(${(targetIndex - startIndex) * slotSize}px)`;
             }
 
             if (startIndex < targetIndex && index > startIndex && index <= targetIndex) {
-                return `translateX(-${defaultStep}px)`;
+                return `translateX(-${slotSize}px)`;
             }
 
             if (startIndex > targetIndex && index >= targetIndex && index < startIndex) {
-                return `translateX(${defaultStep}px)`;
+                return `translateX(${slotSize}px)`;
             }
 
             return "translateX(0px)";
