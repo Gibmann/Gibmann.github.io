@@ -3,6 +3,7 @@ import TypingIcon from "../../assets/icons/typing.svg?react";
 import type { AppConfig } from "../../components/Dock/Dock";
 import Dock from "../../components/Dock/Dock";
 import Window from "../../components/Window/Window";
+import Cursor from "../../components/Cursor/Cursor";
 import "./DesktopView.css";
 
 const AVAILABLE_APPS: AppConfig[] = [
@@ -22,6 +23,39 @@ export interface WindowInstance {
     height: number;
 }
 
+const ASPECT_RATIO = 16 / 9;
+const SCREEN_WIDTH_RATIO = 0.5;
+const MIN_WIDTH = 480;
+const MIN_HEIGHT = 270;
+const DOCK_SAFE_AREA = 110;
+const CASCADE_STEP = 35;
+
+const getDefaultWindowBounds = () => {
+    const maxAvailableHeight = Math.max(
+        MIN_HEIGHT,
+        window.innerHeight - DOCK_SAFE_AREA
+    );
+
+    let width = window.innerWidth * SCREEN_WIDTH_RATIO;
+    let height = width / ASPECT_RATIO;
+
+    if (height > maxAvailableHeight) {
+        height = maxAvailableHeight;
+        width = height * ASPECT_RATIO;
+    }
+
+    width = Math.round(Math.max(MIN_WIDTH, width));
+    height = Math.round(Math.max(MIN_HEIGHT, height));
+
+    const centerX = Math.max(20, Math.round((window.innerWidth - width) / 2));
+    const centerY = Math.max(
+        20,
+        Math.round((window.innerHeight - DOCK_SAFE_AREA - height) / 2)
+    );
+
+    return { width, height, centerX, centerY };
+};
+
 const DesktopView = () => {
     const [openWindows, setOpenWindows] = useState<WindowInstance[]>([]);
 
@@ -30,22 +64,21 @@ const DesktopView = () => {
             const existingWindow = prev.find((w) => w.appId === appId);
 
             if (!existingWindow) {
-                const defaultWidth = 740;
-                const defaultHeight = 420;
-                const step = 35;
+                const { width, height, centerX, centerY } =
+                    getDefaultWindowBounds();
 
                 const visibleWindows = prev.filter((w) => !w.isMinimized);
                 const lastWindow = visibleWindows[visibleWindows.length - 1];
 
-                let startX = lastWindow ? lastWindow.x + step : 100;
-                let startY = lastWindow ? lastWindow.y + step : 80;
+                let startX = lastWindow ? lastWindow.x + CASCADE_STEP : centerX;
+                let startY = lastWindow ? lastWindow.y + CASCADE_STEP : centerY;
 
                 if (
-                    startX + defaultWidth > window.innerWidth - 40 ||
-                    startY + defaultHeight > window.innerHeight - 80
+                    startX + width > window.innerWidth - 20 ||
+                    startY + height > window.innerHeight - DOCK_SAFE_AREA
                 ) {
-                    startX = 80;
-                    startY = 60;
+                    startX = 40;
+                    startY = 40;
                 }
 
                 const newInstance: WindowInstance = {
@@ -55,8 +88,8 @@ const DesktopView = () => {
                     isMinimized: false,
                     x: startX,
                     y: startY,
-                    width: defaultWidth,
-                    height: defaultHeight,
+                    width,
+                    height,
                 };
                 return [...prev, newInstance];
             } else {
@@ -119,11 +152,37 @@ const DesktopView = () => {
         );
     };
 
+    const handleMaximize = (_instanceId: string) => {
+        // Incoming
+    };
+
     const handleDrag = (instanceId: string, newX: number, newY: number) => {
         setOpenWindows((prev) =>
             prev.map((w) =>
                 w.instanceId === instanceId
                     ? { ...w, x: newX, y: newY }
+                    : w
+            )
+        );
+    };
+
+    const handleResize = (
+        instanceId: string,
+        newX: number,
+        newY: number,
+        newWidth: number,
+        newHeight: number
+    ) => {
+        setOpenWindows((prev) =>
+            prev.map((w) =>
+                w.instanceId === instanceId
+                    ? {
+                          ...w,
+                          x: newX,
+                          y: newY,
+                          width: newWidth,
+                          height: newHeight,
+                      }
                     : w
             )
         );
@@ -138,6 +197,8 @@ const DesktopView = () => {
                         title={win.title}
                         x={win.x}
                         y={win.y}
+                        width={win.width}
+                        height={win.height}
                         style={{
                             display: win.isMinimized ? "none" : "flex",
                             zIndex: 10 + index,
@@ -149,8 +210,12 @@ const DesktopView = () => {
                         }}
                         onFocus={() => handleFocus(win.instanceId)}
                         onMinimize={() => handleMinimize(win.instanceId)}
+                        onMaximize={() => handleMaximize(win.instanceId)}
                         onClose={() => handleClose(win.instanceId)}
                         onDrag={(newX, newY) => handleDrag(win.instanceId, newX, newY)}
+                        onResize={(newX, newY, newWidth, newHeight) =>
+                            handleResize(win.instanceId, newX, newY, newWidth, newHeight)
+                        }
                     >
                         <p>Contenu de {win.title}</p>
                     </Window>
@@ -162,6 +227,8 @@ const DesktopView = () => {
                 openWindows={openWindows}
                 onAppClick={handleAppClick}
             />
+
+            <Cursor />
         </div>
     );
 };

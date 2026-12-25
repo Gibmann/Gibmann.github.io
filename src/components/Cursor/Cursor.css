@@ -1,0 +1,43 @@
+.custom-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 999999;
+    opacity: 0;
+    will-change: transform;
+}
+
+.custom-cursor.visible {
+    opacity: 1;
+}
+
+.cursor-svg {
+    display: block;
+    width: 25px;
+    height: 25px;
+}
+
+.cursor-resize {
+    width: 30px;
+    height: 30px;
+    stroke: var(--color-5);
+}
+
+.cursor-resize path,
+.cursor-resize rect,
+.cursor-resize circle {
+    stroke: inherit !important;
+}
+
+.cursor-centered {
+    transform: translate(-50%, -50%);
+}
+
+.cursor-rotate-90 {
+    transform: translate(-50%, -50%) rotate(90deg);
+}
+
+body.is-dock-dragging .custom-cursor {
+    opacity: 0 !important;
+}

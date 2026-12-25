@@ -39,7 +39,7 @@ interface DragState {
 
 const DRAG_THRESHOLD = 6;
 const DOCK_HIT_MARGIN = 16;
-const DOCK_GAP = 14; // Doit correspondre au gap de .dock-apps dans Dock.css
+const DOCK_GAP = 14;
 
 const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
     const [items, setItems] = useState<AppConfig[]>(apps);
@@ -134,7 +134,6 @@ const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
                 }
 
                 if (!isOutside) {
-                    // On calcule la nouvelle position à partir du déplacement horizontal
                     const deltaX = e.clientX - current.startX;
                     const offsetSlots = Math.round(deltaX / current.slotSize);
                     const maxIndex = itemsRef.current.length - 1;
@@ -167,7 +166,6 @@ const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
                         onAppClick(clickedApp.id, clickedApp.label);
                     }
                 } else if (!current.isOutside && current.targetIndex !== current.startIndex) {
-                    // Fin du drag : on réordonne le DOM une seule fois sans transition
                     const nextItems = [...itemsRef.current];
                     const [moved] = nextItems.splice(current.startIndex, 1);
                     nextItems.splice(current.targetIndex, 0, moved);
@@ -176,7 +174,6 @@ const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
                     setItems(nextItems);
                     onReorder?.(nextItems);
 
-                    // Réactive la transition à la frame suivante
                     requestAnimationFrame(() => {
                         setDisableTransition(false);
                     });
@@ -196,23 +193,19 @@ const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
         };
     }, [isPointerActive, onAppClick, onReorder]);
 
-    // Calcule le décalage CSS (en pixels) pour chaque widget pendant le drag
     const getItemTransform = (index: number) => {
         if (!drag || !drag.isDragging || drag.isOutside) return "translateX(0px)";
 
         const { startIndex, targetIndex, slotSize } = drag;
 
-        // Le widget tenu (invisible) suit l'espace vide
         if (index === startIndex) {
             return `translateX(${(targetIndex - startIndex) * slotSize}px)`;
         }
 
-        // Déplacement vers la droite : les widgets entre start et target glissent à gauche
         if (startIndex < targetIndex && index > startIndex && index <= targetIndex) {
             return `translateX(-${slotSize}px)`;
         }
 
-        // Déplacement vers la gauche : les widgets entre target et start glissent à droite
         if (startIndex > targetIndex && index >= targetIndex && index < startIndex) {
             return `translateX(${slotSize}px)`;
         }
