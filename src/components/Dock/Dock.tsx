@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import Widget from "../Widget/Widget";
 import "./Dock.css";
 
@@ -20,11 +20,15 @@ interface DockProps {
     onReorder?: (newApps: AppConfig[]) => void;
 }
 
+interface SlotMetrics {
+    centerX: number;
+    width: number;
+}
+
 interface DragState {
     id: string;
-    startIndex: number; // Position fixe d'origine dans le DOM
-    targetIndex: number; // Position cible calculée en direct
-    slotSize: number; // Largeur d'un widget + gap (14px)
+    startIndex: number;
+    targetIndex: number;
     startX: number;
     startY: number;
     pointerX: number;
@@ -39,245 +43,311 @@ interface DragState {
 
 const DRAG_THRESHOLD = 6;
 const DOCK_HIT_MARGIN = 16;
-const DOCK_GAP = 14;
 
-const Dock = ({ apps, openWindows, onAppClick, onReorder }: DockProps) => {
-    const [items, setItems] = useState<AppConfig[]>(apps);
-    const [drag, setDrag] = useState<DragState | null>(null);
-    const [disableTransition, setDisableTransition] = useState(false);
+const Dock = forwardRef<HTMLDivElement, DockProps>(
+    ({ apps, openWindows, onAppClick, onReorder }, ref) => {
+        const [items, setItems] = useState<AppConfig[]>(apps);
+        const [drag, setDrag] = useState<DragState | null>(null);
+        const [disableTransition, setDisableTransition] = useState(false);
 
-    const dockRef = useRef<HTMLDivElement | null>(null);
-    const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const dragRef = useRef<DragState | null>(null);
-    const itemsRef = useRef<AppConfig[]>(items);
+        const internalDockRef = useRef<HTMLDivElement | null>(null);
+        const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+        const dragRef = useRef<DragState | null>(null);
+        const itemsRef = useRef<AppConfig[]>(items);
+        const slotMetricsRef = useRef<SlotMetrics[]>([]);
 
-    useEffect(() => {
-        setItems(apps);
-    }, [apps]);
-
-    useEffect(() => {
-        itemsRef.current = items;
-    }, [items]);
-
-    useEffect(() => {
-        dragRef.current = drag;
-    }, [drag]);
-
-    // Masquer le curseur partout pendant le drag
-    useEffect(() => {
-        if (drag?.isDragging) {
-            document.body.classList.add("is-dock-dragging");
-        } else {
-            document.body.classList.remove("is-dock-dragging");
-        }
-
-        return () => {
-            document.body.classList.remove("is-dock-dragging");
-        };
-    }, [drag?.isDragging]);
-
-    const handlePointerDown = (
-        e: React.PointerEvent<HTMLDivElement>,
-        app: AppConfig,
-        index: number
-    ) => {
-        if (e.button !== 0) return;
-
-        const rect = e.currentTarget.getBoundingClientRect();
-        const initialState: DragState = {
-            id: app.id,
-            startIndex: index,
-            targetIndex: index,
-            slotSize: rect.width + DOCK_GAP,
-            startX: e.clientX,
-            startY: e.clientY,
-            pointerX: e.clientX,
-            pointerY: e.clientY,
-            offsetX: e.clientX - rect.left,
-            offsetY: e.clientY - rect.top,
-            width: rect.width,
-            height: rect.height,
-            isDragging: false,
-            isOutside: false,
-        };
-
-        setDrag(initialState);
-    };
-
-    const isPointerActive = drag !== null;
-
-    useEffect(() => {
-        if (!isPointerActive) return;
-
-        const handlePointerMove = (e: PointerEvent) => {
-            const current = dragRef.current;
-            if (!current) return;
-
-            const dist = Math.hypot(
-                e.clientX - current.startX,
-                e.clientY - current.startY
-            );
-            const activeDragging = current.isDragging || dist > DRAG_THRESHOLD;
-
-            let targetIndex = current.startIndex;
-            let isOutside = false;
-
-            if (activeDragging) {
-                const dockRect = dockRef.current?.getBoundingClientRect();
-
-                if (dockRect) {
-                    isOutside =
-                        e.clientX < dockRect.left - DOCK_HIT_MARGIN ||
-                        e.clientX > dockRect.right + DOCK_HIT_MARGIN ||
-                        e.clientY < dockRect.top - DOCK_HIT_MARGIN ||
-                        e.clientY > dockRect.bottom + DOCK_HIT_MARGIN;
+        const setDockNode = useCallback(
+            (node: HTMLDivElement | null) => {
+                internalDockRef.current = node;
+                if (typeof ref === "function") {
+                    ref(node);
+                } else if (ref) {
+                    ref.current = node;
                 }
+            },
+            [ref]
+        );
 
-                if (!isOutside) {
-                    const deltaX = e.clientX - current.startX;
-                    const offsetSlots = Math.round(deltaX / current.slotSize);
-                    const maxIndex = itemsRef.current.length - 1;
-                    targetIndex = Math.max(
-                        0,
-                        Math.min(maxIndex, current.startIndex + offsetSlots)
-                    );
+        useEffect(() => {
+            setItems(apps);
+        }, [apps]);
+
+        useEffect(() => {
+            itemsRef.current = items;
+        }, [items]);
+
+        useEffect(() => {
+            dragRef.current = drag;
+        }, [drag]);
+
+        const measureSlots = useCallback(() => {
+            const metrics: SlotMetrics[] = [];
+            for (let i = 0; i < itemsRef.current.length; i++) {
+                const el = itemRefs.current[i];
+                if (!el) continue;
+                const rect = el.getBoundingClientRect();
+                metrics.push({
+                    centerX: rect.left + rect.width / 2,
+                    width: rect.width,
+                });
+            }
+            slotMetricsRef.current = metrics;
+        }, []);
+
+        useEffect(() => {
+            const handleResize = () => {
+                measureSlots();
+            };
+
+            window.addEventListener("resize", handleResize);
+            return () => {
+                window.removeEventListener("resize", handleResize);
+            };
+        }, [measureSlots]);
+
+        useEffect(() => {
+            if (drag?.isDragging) {
+                document.body.classList.add("is-dock-dragging");
+            } else {
+                document.body.classList.remove("is-dock-dragging");
+            }
+
+            return () => {
+                document.body.classList.remove("is-dock-dragging");
+            };
+        }, [drag?.isDragging]);
+
+        const computeTargetIndex = (pointerX: number, fallbackIndex: number) => {
+            const metrics = slotMetricsRef.current;
+            if (metrics.length === 0) return fallbackIndex;
+
+            let bestIndex = 0;
+            let minDist = Math.abs(pointerX - metrics[0].centerX);
+
+            for (let i = 1; i < metrics.length; i++) {
+                const dist = Math.abs(pointerX - metrics[i].centerX);
+                if (dist < minDist) {
+                    minDist = dist;
+                    bestIndex = i;
                 }
             }
 
-            setDrag({
-                ...current,
-                targetIndex,
+            return bestIndex;
+        };
+
+        const handlePointerDown = (
+            e: React.PointerEvent<HTMLDivElement>,
+            app: AppConfig,
+            index: number
+        ) => {
+            if (e.button !== 0) return;
+
+            measureSlots();
+
+            const rect = e.currentTarget.getBoundingClientRect();
+            const initialState: DragState = {
+                id: app.id,
+                startIndex: index,
+                targetIndex: index,
+                startX: e.clientX,
+                startY: e.clientY,
                 pointerX: e.clientX,
                 pointerY: e.clientY,
-                isDragging: activeDragging,
-                isOutside,
-            });
+                offsetX: e.clientX - rect.left,
+                offsetY: e.clientY - rect.top,
+                width: rect.width,
+                height: rect.height,
+                isDragging: false,
+                isOutside: false,
+            };
+
+            setDrag(initialState);
         };
 
-        const handlePointerUp = () => {
-            const current = dragRef.current;
-            if (current) {
-                if (!current.isDragging) {
-                    // Simple clic
-                    const clickedApp = itemsRef.current.find(
-                        (a) => a.id === current.id
-                    );
-                    if (clickedApp) {
-                        onAppClick(clickedApp.id, clickedApp.label);
+        const isPointerActive = drag !== null;
+
+        useEffect(() => {
+            if (!isPointerActive) return;
+
+            const handlePointerMove = (e: PointerEvent) => {
+                const current = dragRef.current;
+                if (!current) return;
+
+                const dist = Math.hypot(
+                    e.clientX - current.startX,
+                    e.clientY - current.startY
+                );
+                const activeDragging = current.isDragging || dist > DRAG_THRESHOLD;
+
+                let targetIndex = current.startIndex;
+                let isOutside = false;
+
+                if (activeDragging) {
+                    measureSlots();
+                    const dockRect = internalDockRef.current?.getBoundingClientRect();
+
+                    if (dockRect) {
+                        isOutside =
+                            e.clientX < dockRect.left - DOCK_HIT_MARGIN ||
+                            e.clientX > dockRect.right + DOCK_HIT_MARGIN ||
+                            e.clientY < dockRect.top - DOCK_HIT_MARGIN ||
+                            e.clientY > dockRect.bottom + DOCK_HIT_MARGIN;
                     }
-                } else if (!current.isOutside && current.targetIndex !== current.startIndex) {
-                    const nextItems = [...itemsRef.current];
-                    const [moved] = nextItems.splice(current.startIndex, 1);
-                    nextItems.splice(current.targetIndex, 0, moved);
 
-                    setDisableTransition(true);
-                    setItems(nextItems);
-                    onReorder?.(nextItems);
-
-                    requestAnimationFrame(() => {
-                        setDisableTransition(false);
-                    });
+                    if (!isOutside) {
+                        targetIndex = computeTargetIndex(e.clientX, current.startIndex);
+                    }
                 }
+
+                setDrag({
+                    ...current,
+                    targetIndex,
+                    pointerX: e.clientX,
+                    pointerY: e.clientY,
+                    isDragging: activeDragging,
+                    isOutside,
+                });
+            };
+
+            const handlePointerUp = () => {
+                const current = dragRef.current;
+                if (current) {
+                    if (!current.isDragging) {
+                        const clickedApp = itemsRef.current.find(
+                            (a) => a.id === current.id
+                        );
+                        if (clickedApp) {
+                            onAppClick(clickedApp.id, clickedApp.label);
+                        }
+                    } else if (
+                        !current.isOutside &&
+                        current.targetIndex !== current.startIndex
+                    ) {
+                        const nextItems = [...itemsRef.current];
+                        const [moved] = nextItems.splice(current.startIndex, 1);
+                        nextItems.splice(current.targetIndex, 0, moved);
+
+                        setDisableTransition(true);
+                        setItems(nextItems);
+                        onReorder?.(nextItems);
+
+                        requestAnimationFrame(() => {
+                            measureSlots();
+                            setDisableTransition(false);
+                        });
+                    }
+                }
+                setDrag(null);
+            };
+
+            window.addEventListener("pointermove", handlePointerMove);
+            window.addEventListener("pointerup", handlePointerUp);
+            window.addEventListener("pointercancel", handlePointerUp);
+
+            return () => {
+                window.removeEventListener("pointermove", handlePointerMove);
+                window.removeEventListener("pointerup", handlePointerUp);
+                window.removeEventListener("pointercancel", handlePointerUp);
+            };
+        }, [isPointerActive, measureSlots, onAppClick, onReorder]);
+
+        const getItemTransform = (index: number) => {
+            if (!drag || !drag.isDragging || drag.isOutside) return "translateX(0px)";
+
+            const { startIndex, targetIndex } = drag;
+            const metrics = slotMetricsRef.current;
+            if (metrics.length === 0) return "translateX(0px)";
+
+            const defaultStep =
+                metrics.length > 1
+                    ? Math.abs(metrics[1].centerX - metrics[0].centerX)
+                    : metrics[0].width + 14;
+
+            if (index === startIndex) {
+                const deltaCenter =
+                    metrics[targetIndex].centerX - metrics[startIndex].centerX;
+                return `translateX(${deltaCenter}px)`;
             }
-            setDrag(null);
+
+            if (startIndex < targetIndex && index > startIndex && index <= targetIndex) {
+                return `translateX(-${defaultStep}px)`;
+            }
+
+            if (startIndex > targetIndex && index >= targetIndex && index < startIndex) {
+                return `translateX(${defaultStep}px)`;
+            }
+
+            return "translateX(0px)";
         };
 
-        window.addEventListener("pointermove", handlePointerMove);
-        window.addEventListener("pointerup", handlePointerUp);
-        window.addEventListener("pointercancel", handlePointerUp);
+        const draggedApp = drag?.isDragging
+            ? items.find((a) => a.id === drag.id)
+            : null;
 
-        return () => {
-            window.removeEventListener("pointermove", handlePointerMove);
-            window.removeEventListener("pointerup", handlePointerUp);
-            window.removeEventListener("pointercancel", handlePointerUp);
-        };
-    }, [isPointerActive, onAppClick, onReorder]);
-
-    const getItemTransform = (index: number) => {
-        if (!drag || !drag.isDragging || drag.isOutside) return "translateX(0px)";
-
-        const { startIndex, targetIndex, slotSize } = drag;
-
-        if (index === startIndex) {
-            return `translateX(${(targetIndex - startIndex) * slotSize}px)`;
-        }
-
-        if (startIndex < targetIndex && index > startIndex && index <= targetIndex) {
-            return `translateX(-${slotSize}px)`;
-        }
-
-        if (startIndex > targetIndex && index >= targetIndex && index < startIndex) {
-            return `translateX(${slotSize}px)`;
-        }
-
-        return "translateX(0px)";
-    };
-
-    const draggedApp = drag?.isDragging
-        ? items.find((a) => a.id === drag.id)
-        : null;
-
-    return (
-        <>
-            <div
-                ref={dockRef}
-                className={`dock ${drag?.isDragging ? "is-dragging" : ""}`}
-            >
-                <div className="dock-apps">
-                    {items.map((app, index) => {
-                        const isOpen = openWindows.some(
-                            (w) => w.appId === app.id && !w.isMinimized
-                        );
-                        const isPlaceholder =
-                            drag?.isDragging && drag.id === app.id;
-
-                        return (
-                            <div
-                                key={app.id}
-                                ref={(el) => {
-                                    itemRefs.current[index] = el;
-                                }}
-                                className={`dock-item ${isPlaceholder ? "is-placeholder" : ""} ${disableTransition ? "no-transition" : ""}`}
-                                style={{
-                                    transform: getItemTransform(index),
-                                }}
-                                onPointerDown={(e) =>
-                                    handlePointerDown(e, app, index)
-                                }
-                            >
-                                <Widget
-                                    icon={app.icon}
-                                    label={app.label}
-                                    isActive={isOpen}
-                                />
-                            </div>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {drag && draggedApp && (
+        return (
+            <>
                 <div
-                    className={`dock-drag-ghost ${drag.isOutside ? "is-outside" : ""}`}
-                    style={{
-                        left: `${drag.pointerX - drag.offsetX}px`,
-                        top: `${drag.pointerY - drag.offsetY}px`,
-                        width: `${drag.width}px`,
-                        height: `${drag.height}px`,
-                    }}
+                    ref={setDockNode}
+                    className={`dock ${drag?.isDragging ? "is-dragging" : ""}`}
                 >
-                    <Widget
-                        icon={draggedApp.icon}
-                        label={draggedApp.label}
-                        isActive={openWindows.some(
-                            (w) =>
-                                w.appId === draggedApp.id && !w.isMinimized
-                        )}
-                    />
+                    <div className="dock-apps">
+                        {items.map((app, index) => {
+                            const isOpen = openWindows.some(
+                                (w) => w.appId === app.id && !w.isMinimized
+                            );
+                            const isPlaceholder =
+                                drag?.isDragging && drag.id === app.id;
+
+                            return (
+                                <div
+                                    key={app.id}
+                                    ref={(el) => {
+                                        itemRefs.current[index] = el;
+                                    }}
+                                    className={`dock-item ${isPlaceholder ? "is-placeholder" : ""} ${disableTransition ? "no-transition" : ""}`}
+                                    style={{
+                                        transform: getItemTransform(index),
+                                    }}
+                                    onPointerDown={(e) =>
+                                        handlePointerDown(e, app, index)
+                                    }
+                                >
+                                    <Widget
+                                        icon={app.icon}
+                                        label={app.label}
+                                        isActive={isOpen}
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
-            )}
-        </>
-    );
-};
+
+                {drag && draggedApp && (
+                    <div
+                        className={`dock-drag-ghost ${drag.isOutside ? "is-outside" : ""}`}
+                        style={{
+                            left: `${drag.pointerX - drag.offsetX}px`,
+                            top: `${drag.pointerY - drag.offsetY}px`,
+                            width: `${drag.width}px`,
+                            height: `${drag.height}px`,
+                        }}
+                    >
+                        <Widget
+                            icon={draggedApp.icon}
+                            label={draggedApp.label}
+                            isActive={openWindows.some(
+                                (w) =>
+                                    w.appId === draggedApp.id && !w.isMinimized
+                            )}
+                        />
+                    </div>
+                )}
+            </>
+        );
+    }
+);
+
+Dock.displayName = "Dock";
 
 export default Dock;

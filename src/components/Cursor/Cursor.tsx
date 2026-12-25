@@ -26,9 +26,8 @@ const getCursorTypeFromElement = (el: HTMLElement | null): CursorType => {
     return "default";
 };
 
-const CustomCursor: React.FC = () => {
+const Cursor: React.FC = () => {
     const cursorRef = useRef<HTMLDivElement>(null);
-    const svgRef = useRef<SVGSVGElement>(null);
     const lockedCursorRef = useRef<CursorType | null>(null);
     const [cursorType, setCursorType] = useState<CursorType>("default");
     const [isVisible, setIsVisible] = useState(false);
@@ -37,9 +36,6 @@ const CustomCursor: React.FC = () => {
         const setOpacity = (value: "0" | "1") => {
             if (cursorRef.current) {
                 cursorRef.current.style.opacity = value;
-            }
-            if (svgRef.current) {
-                svgRef.current.style.opacity = value;
             }
             setIsVisible(value === "1");
         };
@@ -114,7 +110,6 @@ const CustomCursor: React.FC = () => {
         window.addEventListener("mouseup", handleMouseUp);
         window.addEventListener("mouseout", handleMouseOut);
         document.documentElement.addEventListener("mouseleave", hideIfNotLocked);
-        document.addEventListener("mouseleave", hideIfNotLocked);
         window.addEventListener("blur", handleWindowBlur);
         document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -124,7 +119,6 @@ const CustomCursor: React.FC = () => {
             window.removeEventListener("mouseup", handleMouseUp);
             window.removeEventListener("mouseout", handleMouseOut);
             document.documentElement.removeEventListener("mouseleave", hideIfNotLocked);
-            document.removeEventListener("mouseleave", hideIfNotLocked);
             window.removeEventListener("blur", handleWindowBlur);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
         };
@@ -133,15 +127,15 @@ const CustomCursor: React.FC = () => {
     const renderIcon = () => {
         switch (cursorType) {
             case "ns":
-                return <CursorX ref={svgRef} className="cursor-svg cursor-resize cursor-centered" />;
+                return <CursorX className="cursor-svg cursor-resize cursor-centered" />;
             case "ew":
-                return <CursorX ref={svgRef} className="cursor-svg cursor-resize cursor-centered cursor-rotate-90" />;
+                return <CursorX className="cursor-svg cursor-resize cursor-centered cursor-rotate-90" />;
             case "nwse":
-                return <CursorY ref={svgRef} className="cursor-svg cursor-resize cursor-centered" />;
+                return <CursorY className="cursor-svg cursor-resize cursor-centered" />;
             case "nesw":
-                return <CursorY ref={svgRef} className="cursor-svg cursor-resize cursor-centered cursor-rotate-90" />;
+                return <CursorY className="cursor-svg cursor-resize cursor-centered cursor-rotate-90" />;
             default:
-                return <CursorDefault ref={svgRef} className="cursor-svg cursor-default-offset" />;
+                return <CursorDefault className="cursor-svg" />;
         }
     };
 
@@ -149,11 +143,10 @@ const CustomCursor: React.FC = () => {
         <div
             ref={cursorRef}
             className={`custom-cursor ${isVisible ? "visible" : ""}`}
-            style={{ opacity: isVisible ? 1 : 0 }}
         >
             {renderIcon()}
         </div>
     );
 };
 
-export default CustomCursor;
+export default Cursor;

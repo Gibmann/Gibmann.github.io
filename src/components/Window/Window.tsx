@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import CloseIcon from "../../assets/icons/close.svg?react";
 import MaximizeIcon from "../../assets/icons/maximize.svg?react";
 import ReduceIcon from "../../assets/icons/reduce.svg?react";
+import RestoreIcon from "../../assets/icons/restore.svg?react";
 import './Window.css';
 
 type ResizeDirection = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -19,6 +20,7 @@ interface WindowProps {
     y: number;
     width: number;
     height: number;
+    isMaximized?: boolean;
     style?: React.CSSProperties;
     children: React.ReactNode;
     onFocus: () => void;
@@ -35,6 +37,7 @@ const Window: React.FC<WindowProps> = ({
     y,
     width,
     height,
+    isMaximized = false,
     style,
     children,
     onFocus,
@@ -114,7 +117,6 @@ const Window: React.FC<WindowProps> = ({
         };
     }, [isDragging, onDrag]);
 
-
     useEffect(() => {
         if (!resizeDir) return;
 
@@ -150,7 +152,6 @@ const Window: React.FC<WindowProps> = ({
                 }
             }
 
-            // Nord (haut) : on décale Y et on bloque à 0 (haut de l'écran)
             if (resizeDir.includes('n')) {
                 const proposedHeight = start.windowHeight - deltaY;
                 const proposedY = start.windowY + deltaY;
@@ -187,7 +188,7 @@ const Window: React.FC<WindowProps> = ({
 
     return (
         <div 
-            className="window" 
+            className={`window ${isMaximized ? 'is-maximized' : ''}`} 
             style={style} 
             onMouseDown={onFocus}
         >
@@ -203,7 +204,9 @@ const Window: React.FC<WindowProps> = ({
                         <button onClick={onMinimize}><ReduceIcon /></button>
                     </div>
                     <div className="button-maximize">
-                        <button onClick={onMaximize}><MaximizeIcon /></button>
+                        <button onClick={onMaximize}>
+                            {isMaximized ? <RestoreIcon /> : <MaximizeIcon />}
+                        </button>
                     </div>
                     <div className="button-close">
                         <button onClick={onClose}><CloseIcon /></button>
