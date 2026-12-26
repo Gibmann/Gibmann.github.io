@@ -1,4 +1,8 @@
 .widget {
+    --dock-pad: var(--dock-padding, 10px);
+    --dock-radius: calc(var(--radius-lg, 20px) * 1.35);
+    --widget-radius: max(10px, calc(var(--dock-radius) - var(--dock-pad)));
+
     position: relative;
     aspect-ratio: 1 / 1;
     flex: 0 0 auto;
@@ -7,9 +11,10 @@
     justify-content: center;
     box-sizing: border-box;
     padding: 1rem;
-    
-    border-radius: var(--radius-md);
-    
+
+    border-radius: var(--widget-radius);
+    corner-shape: squircle;
+
     outline: var(--border-grid) solid var(--color-2);
     cursor: default;
 }
@@ -17,8 +22,9 @@
 .widget .widget-bg {
     position: absolute;
     inset: 0;
-    border-radius: inherit; 
-    
+    border-radius: inherit;
+    corner-shape: inherit;
+
     background-color: var(--color-0);
     z-index: 1;
 

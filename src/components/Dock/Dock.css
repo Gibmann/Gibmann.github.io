@@ -1,4 +1,7 @@
 .dock {
+    --dock-pad: var(--dock-padding, 10px);
+    --dock-radius: calc(var(--radius-lg, 20px) * 1.35);
+
     position: fixed;
     bottom: 16px;
     left: 50%;
@@ -9,8 +12,9 @@
     justify-content: center;
     width: fit-content;
 
-    padding: var(--dock-padding);
-    border-radius: var(--radius-lg);
+    padding: var(--dock-pad);
+    border-radius: var(--dock-radius);
+    corner-shape: squircle;
 
     background-color: var(--color-0);
     border: 0.15rem solid var(--color-2);
@@ -22,7 +26,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: var(--dock-pad);
 }
 
 .dock-item {
@@ -46,4 +50,6 @@
     pointer-events: none;
     z-index: 10000;
     transform: scale(1.08);
+    border-radius: max(10px, calc(var(--dock-radius) - var(--dock-pad)));
+    corner-shape: squircle;
 }

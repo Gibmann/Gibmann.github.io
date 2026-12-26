@@ -138,17 +138,14 @@ const Window: React.FC<WindowProps> = ({
             let newWidth = start.windowWidth;
             let newHeight = start.windowHeight;
 
-            // Est (droite)
             if (resizeDir.includes('e')) {
                 newWidth = Math.max(MIN_WIDTH, start.windowWidth + deltaX);
             }
 
-            // Sud (bas)
             if (resizeDir.includes('s')) {
                 newHeight = Math.max(MIN_HEIGHT, start.windowHeight + deltaY);
             }
 
-            // Ouest (gauche) : on décale X pour garder le bord droit fixe
             if (resizeDir.includes('w')) {
                 const proposedWidth = start.windowWidth - deltaX;
                 if (proposedWidth >= MIN_WIDTH) {
@@ -160,7 +157,6 @@ const Window: React.FC<WindowProps> = ({
                 }
             }
 
-            // Nord (haut) : on décale Y et on bloque à 0 (haut de l'écran)
             if (resizeDir.includes('n')) {
                 const proposedHeight = start.windowHeight - deltaY;
                 const proposedY = start.windowY + deltaY;

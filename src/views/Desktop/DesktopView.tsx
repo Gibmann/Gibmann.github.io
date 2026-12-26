@@ -315,7 +315,7 @@ const DesktopView = () => {
                             handleResize(win.instanceId, newX, newY, newWidth, newHeight)
                         }
                     >
-                        <p>Contenu de {win.title}</p>
+                        <p>{win.title} - Content</p>
                     </Window>
                 ))}
             </div>
